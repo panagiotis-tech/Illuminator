@@ -177,3 +177,6 @@ cython_debug/
 tests/parallel_scenarios/data/tutorial4_testcase/*.csv
 tests/parallel_scenarios/data/tutorial4_testcase/*.yml
 tests/parallel_scenarios/data/tutorial4_testcase/*.yaml
+
+# The tests in tests/outputs produce some .csv files that should not be commited to the repository
+tests/outputs/out_*.csv

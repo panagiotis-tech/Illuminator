@@ -57,6 +57,12 @@ dev = [
     "nbsphinx",
 ]
 
+local-energy-market = [
+    "cvxpy>=1.7",
+    "highspy>=1.15",
+    "pandapower>=2.13",
+]
+
 [project.scripts]
 illuminator = "illuminator.cli.main:app"
 

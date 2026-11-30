@@ -35,4 +35,5 @@ jobs:
         python tests/compare_outputs.py \
           tests/outputs/out_e2e_T1.csv tests/outputs/expected_out_e2e_T1.csv \
           tests/outputs/out_e2e_T3.csv tests/outputs/expected_out_e2e_T3.csv \
-          tests/outputs/out_e2e_hydrogen.csv tests/outputs/expected_out_e2e_hydrogen.csv
+          tests/outputs/out_e2e_hydrogen.csv tests/outputs/expected_out_e2e_hydrogen.csv \
+          tests/outputs/out_e2e_local_energy_market.csv tests/outputs/expected_out_e2e_local_energy_market.csv

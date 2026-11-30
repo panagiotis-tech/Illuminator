@@ -1,0 +1,140 @@
+# End-to-end test of the local energy market models (src/illuminator/models/LocalEnergyMarket).
+# Three households/agents on the Kerber Landnetz for 1 day (2018-05-02, 15 min steps):
+#   H1_1  load only                (buyer)
+#   H1_3  PV + battery             (Illuminator's Battery model)
+#   H1_9  PV + home EV, flexible   (EV charging can be shifted)
+# The input CSVs hold 2 days (May 2-3), so the agents' 24 h look-ahead is complete until the end.
+# No history_file: every run starts from the same state, so the output is reproducible.
+
+scenario:
+  name: local_energy_market_e2e
+  start_time: '2018-05-02 00:00:00'
+  end_time: '2018-05-03 00:00:00'
+  time_resolution: 900
+
+models:
+- name: Agent_H1_1
+  type: Agent
+  group: coordination
+  parameters:
+    agent_id: H1_1
+    start_time: '2018-05-02 00:00:00'
+    load_file: tests/data/local_energy_market/agent_load_kW.csv
+    pv_file: tests/data/local_energy_market/agent_pv_kW.csv
+    quadratic_cost: 0.005
+  inputs: {trades_from_lem: [], unmatched_from_lem: [], network_prices: {}}
+  states: {bid: {}, injection_plan: {}, battery_setpoint: 0, curtailment_kw: 0, shed_kw: 0, ev_shift_kw: 0, ev_backlog_kwh: 0}
+
+- name: Agent_H1_3
+  type: Agent
+  group: coordination
+  parameters:
+    agent_id: H1_3
+    start_time: '2018-05-02 00:00:00'
+    load_file: tests/data/local_energy_market/agent_load_kW.csv
+    pv_file: tests/data/local_energy_market/agent_pv_kW.csv
+    quadratic_cost: 0.005
+    battery: &battery {charge_efficiency: 95, discharge_efficiency: 95, soc_min: 10, soc_max: 90,
+                       max_energy: 10, max_p: 5.0, min_p: -5.0}
+  inputs: {trades_from_lem: [], unmatched_from_lem: [], network_prices: {}, battery_soc: 50}
+  states: {bid: {}, injection_plan: {}, battery_setpoint: 0, curtailment_kw: 0, shed_kw: 0, ev_shift_kw: 0, ev_backlog_kwh: 0}
+
+- name: Agent_H1_9
+  type: Agent
+  group: coordination
+  parameters:
+    agent_id: H1_9
+    start_time: '2018-05-02 00:00:00'
+    load_file: tests/data/local_energy_market/agent_load_kW.csv
+    pv_file: tests/data/local_energy_market/agent_pv_kW.csv
+    ev_file: tests/data/local_energy_market/agent_ev_kW.csv
+    quadratic_cost: 0.005
+    flexible_load: {flexible_fraction: 1.0, max_postponed_load: 10.0, charger_kw: 11.0}
+  inputs: {trades_from_lem: [], unmatched_from_lem: [], network_prices: {}}
+  states: {bid: {}, injection_plan: {}, battery_setpoint: 0, curtailment_kw: 0, shed_kw: 0, ev_shift_kw: 0, ev_backlog_kwh: 0}
+
+- name: Market1
+  type: LEM
+  inputs: {bids: []}
+  states: {trades: [], unmatched: []}
+
+- name: Network1
+  type: Network
+  group: coordination
+  parameters:
+    topology: landnetz
+    start_time: '2018-05-02 00:00:00'
+    agent_bus: {H1_1: bus_1_1, H1_3: bus_1_3, H1_9: bus_1_9}
+    background_load_file: tests/data/local_energy_market/background_load_kW.csv
+    trafo_sn_mva: 0.1
+    slack_vm_pu: 1.09
+    price_tolerance: 0.0001
+    loading_price_step: 0.00016
+    adaptive_price_step: true
+    v_upper_limit_pu: 1.0975 # tighter than the default 1.10 so that midday PV crosses the priced level
+  inputs: {injection_plan: []}
+  states:
+    converged: true
+    v_min_pu: 1.0
+    v_max_pu: 1.0
+    max_line_loading_pct: 0.0
+    trafo_loading_pct: 0.0
+    bus_voltage_pu: {}
+    violation: false
+    network_prices: {}
+    price_rounds: 0
+    current_network_price: {}
+
+- name: Settlement1
+  type: Settlement
+  inputs: {trades: [], unmatched: [], network_price: {}}
+  states: {cost: {}, dso_balance: 0.0}
+
+- name: Battery_H1_3
+  type: Battery
+  parameters: *battery
+  inputs: {flow2b: 0}
+  outputs: {p_out: 0, p_in: 0}
+  states: {soc: 50, flag: 0, mod: 0}
+
+connections:
+- {from: Agent_H1_1.bid, to: Market1.bids}
+- {from: Market1.trades, to: Agent_H1_1.trades_from_lem, time_shifted: true}
+- {from: Market1.unmatched, to: Agent_H1_1.unmatched_from_lem, time_shifted: true}
+- {from: Agent_H1_1.injection_plan, to: Network1.injection_plan}
+- {from: Network1.network_prices, to: Agent_H1_1.network_prices, weak: true}
+
+- {from: Agent_H1_3.battery_setpoint, to: Battery_H1_3.flow2b}
+- {from: Battery_H1_3.soc, to: Agent_H1_3.battery_soc, time_shifted: true}
+- {from: Agent_H1_3.bid, to: Market1.bids}
+- {from: Market1.trades, to: Agent_H1_3.trades_from_lem, time_shifted: true}
+- {from: Market1.unmatched, to: Agent_H1_3.unmatched_from_lem, time_shifted: true}
+- {from: Agent_H1_3.injection_plan, to: Network1.injection_plan}
+- {from: Network1.network_prices, to: Agent_H1_3.network_prices, weak: true}
+
+- {from: Agent_H1_9.bid, to: Market1.bids}
+- {from: Market1.trades, to: Agent_H1_9.trades_from_lem, time_shifted: true}
+- {from: Market1.unmatched, to: Agent_H1_9.unmatched_from_lem, time_shifted: true}
+- {from: Agent_H1_9.injection_plan, to: Network1.injection_plan}
+- {from: Network1.network_prices, to: Agent_H1_9.network_prices, weak: true}
+
+- {from: Market1.trades, to: Settlement1.trades}
+- {from: Market1.unmatched, to: Settlement1.unmatched}
+- {from: Network1.current_network_price, to: Settlement1.network_price}
+
+monitor:
+  file: tests/outputs/out_e2e_local_energy_market.csv
+  # numeric values only: lists and dicts (trades, costs, bus voltages) are compared as exact
+  # strings, so tiny solver differences between machines would fail the test
+  items:
+  - Network1.v_min_pu
+  - Network1.v_max_pu
+  - Network1.trafo_loading_pct
+  - Network1.violation
+  - Network1.price_rounds
+  - Settlement1.dso_balance
+  - Battery_H1_3.soc
+  - Agent_H1_3.battery_setpoint
+  - Agent_H1_3.curtailment_kw
+  - Agent_H1_9.ev_shift_kw
+  - Agent_H1_9.ev_backlog_kwh

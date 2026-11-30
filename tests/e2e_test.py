@@ -53,7 +53,27 @@ def hydrogen():
     simulation.run()
     return
 
+def lem():
+    from illuminator.models.LocalEnergyMarket.lem_v3 import LEM
+    from illuminator.models.LocalEnergyMarket.agent_v3 import Agent
+    from illuminator.models.LocalEnergyMarket.network_v3 import Network
+    from illuminator.models.LocalEnergyMarket.settlement_v3 import Settlement   
+    import_custom_model(LEM)
+    import_custom_model(Agent)
+    import_custom_model(Network)
+    import_custom_model(Settlement)
+
+    CONFIG_FILE = 'tests/data/Local_energy_market.yaml'
+    OUT_FILE = "tests/outputs/out_e2e_local_energy_market.csv"
+
+    simulation = Simulation(CONFIG_FILE)
+    simulation.set_monitor_param('file', OUT_FILE)
+
+    simulation.run()
+    return
+
 
 tutorial1()
 tutorial3()
 hydrogen()
+lem()
