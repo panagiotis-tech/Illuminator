@@ -215,7 +215,7 @@ def start_simulators(world: MosaikWorld, models: list) -> dict:
 
 def check_groups_consecutive(models: list[dict]) -> None:
     """
-    Raise if the members of a 'group' re not listed next to each other in 'models:'.
+    Raise if the members of a 'group' are not listed next to each other in 'models:'.
     mosaik needs a group's models to be started together, and Illuminator starts
     models in YAML order, so group members must be consecutive.
 
