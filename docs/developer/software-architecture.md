@@ -130,7 +130,8 @@ class Pricer(ModelConstructor):
 
 - `simulator_type`: `TIME_BASED` (default), `EVENT_BASED` or `HYBRID`.
 - `triggers`: inputs whose arrival makes the model step. Only for
-  event-based and hybrid models.
+  event-based and hybrid models. In an event-based model every input
+  makes it step, whatever `triggers` lists.
 - `non_persistent`: outputs or states that are only sent in the steps where
   the model sets them. Each name must be an output or a state, and
   `non_persistent` is not allowed on time-based models.

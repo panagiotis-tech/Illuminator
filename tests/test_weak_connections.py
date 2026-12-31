@@ -83,20 +83,29 @@ class Planner(ModelConstructor):
         return time + self._model.time_step_size
 
 
+class EventPlanner(Planner):
+    """Like Planner, but event-based: it only steps when a price arrives."""
+    simulator_type = SimulatorType.EVENT_BASED
+
+    def step(self, time, inputs, max_advance=900):
+        super().step(time, inputs, max_advance)
+        return None  # no self-scheduled steps
+
+
 @pytest.fixture(autouse=True)
 def register_test_models(monkeypatch):
     """Make the test models available to Illuminator for one test only"""
-    test_models = [Pricer, OneStepPricer, Planner]
+    test_models = [Pricer, OneStepPricer, Planner, EventPlanner]
     for model in test_models:
         monkeypatch.setattr(illuminator.models, model.__name__, model, raising=False)
     monkeypatch.setattr(illuminator.models, '__all__',
                         illuminator.models.__all__ + [m.__name__ for m in test_models])
 
 
-def make_config(tmp_path, group=True, pricer_type='Pricer'):
+def make_config(tmp_path, group=True, pricer_type='Pricer', planner_type='Planner'):
     models = [
         {'name': 'Pricer1', 'type': pricer_type, 'inputs': {'plan': 0}, 'states': {'price': None}},
-        {'name': 'Planner1', 'type': 'Planner', 'inputs': {'price': 0}, 'states': {'plan': 0}},
+        {'name': 'Planner1', 'type': planner_type, 'inputs': {'price': 0}, 'states': {'plan': 0}},
     ]
     if group:
         for m in models:
@@ -155,6 +164,20 @@ def test_non_persistent_value_set_once_is_sent_once(tmp_path):
     with open(tmp_path / 'out.csv', newline='') as f:
         plans = [float(row['Planner1.plan']) for row in csv.DictReader(f)]
     assert plans == [1, 1, 1]  # the planner received the price at every time step
+
+
+def test_event_based_model_in_weak_loop(tmp_path):
+    """An event-based model starts and receives every price over the weak connection."""
+    Pricer.log.clear()
+    Simulation(make_config(tmp_path, planner_type='EventPlanner')).run()
+
+    steps = sorted({t for t, _ in Pricer.log})
+    assert steps == [0, 1, 2]
+    for t in steps:
+        assert max(r for s, r in Pricer.log if s == t) == ROUNDS + 1
+    with open(tmp_path / 'out.csv', newline='') as f:
+        plans = [float(row['Planner1.plan']) for row in csv.DictReader(f)]
+    assert plans == [ROUNDS] * 3
 
 
 def test_weak_loop_without_group_fails(tmp_path):

@@ -93,7 +93,8 @@ class IlluminatorModel():
                     'any_inputs': True if self.model_type == 'Collector' else False,
                 }
             }}
-        if self.simulator_type != SimulatorType.TIME_BASED:
+        # event-based: mosaik makes every input a trigger and every output non-persistent
+        if self.simulator_type == SimulatorType.HYBRID:
             meta['models'][self.model_type]['trigger'] = list(self.triggers)
             meta['models'][self.model_type]['non-persistent'] = list(self.non_persistent)
         return meta
